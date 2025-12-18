@@ -1,0 +1,100 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// 用户表
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  password      String
+  avatarUrl     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // 设置
+  playbackSpeed Float    @default(1.0)
+  autoPlay      Boolean  @default(false)
+  accentType    String   @default("us") // us | uk
+  theme         String   @default("system") // light | dark | system
+  fontSize      String   @default("medium") // small | medium | large
+  
+  // 登录安全
+  loginAttempts Int      @default(0)
+  lockedUntil   DateTime?
+  mustChangePassword Boolean @default(false)
+  
+  // 关联
+  wordbooks     Wordbook[]
+  words         Word[]
+  
+  @@map("users")
+}
+
+// 验证码表
+model VerificationCode {
+  id        String   @id @default(cuid())
+  email     String
+  code      String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  used      Boolean  @default(false)
+  
+  @@index([email])
+  @@map("verification_codes")
+}
+
+// 单词本表
+model Wordbook {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // 关联
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  words       Word[]
+  
+  @@index([userId])
+  @@map("wordbooks")
+}
+
+// 单词表
+model Word {
+  id            String   @id @default(cuid())
+  word          String
+  phonetic      String?
+  phoneticUs    String?
+  phoneticUk    String?
+  audioUs       String?
+  audioUk       String?
+  definitions   Json?    // 存储释义数组
+  examples      Json?    // 存储例句数组
+  note          String?  // 用户笔记
+  isFavorite    Boolean  @default(false)
+  isQueried     Boolean  @default(false) // 是否已查询过API
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // 关联
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  wordbookId    String
+  wordbook      Wordbook @relation(fields: [wordbookId], references: [id], onDelete: Cascade)
+  
+  @@unique([userId, word, wordbookId])
+  @@index([userId])
+  @@index([wordbookId])
+  @@index([word])
+  @@map("words")
+}
